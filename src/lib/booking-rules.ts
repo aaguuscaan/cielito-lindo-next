@@ -3,8 +3,15 @@
 // (src/app/api/bookings/route.ts) para validar y calcular el precio, y el
 // formulario solo para mostrar una estimación antes de reservar.
 
-/** Precio por noche según la cantidad de personas (en pesos). */
-export const PRICE_PER_NIGHT: Record<number, number> = {
+/** Precio por noche según la cantidad de personas: { 1: 100000, 2: 100000, ... }. */
+export type PriceTable = Record<number, number>;
+
+/**
+ * Precios por defecto (en pesos). Los precios reales los edita la administradora
+ * desde el panel y se guardan en cabins/cielito-lindo → preciosPorPersonas.
+ * Estos solo se usan si ese campo todavía no existe o le falta algún valor.
+ */
+export const DEFAULT_PRICES: PriceTable = {
   1: 100000,
   2: 100000,
   3: 150000,
@@ -16,7 +23,10 @@ export const PRICE_PER_NIGHT: Record<number, number> = {
 export const MIN_GUESTS = 1;
 export const MAX_GUESTS = 6;
 export const MAX_NIGHTS = 30;
-export const MIN_PRICE = Math.min(...Object.values(PRICE_PER_NIGHT));
+export const GUEST_COUNTS = Array.from(
+  { length: MAX_GUESTS - MIN_GUESTS + 1 },
+  (_, index) => index + MIN_GUESTS,
+);
 
 const DAY_MS = 86_400_000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,9 +51,33 @@ export function countNights(checkIn: string, checkOut: string): number {
   return Math.round((dateFromKey(checkOut).getTime() - dateFromKey(checkIn).getTime()) / DAY_MS);
 }
 
-export function calculateTotal(checkIn: string, checkOut: string, guests: number): number {
+/**
+ * Arma la tabla de precios a partir de lo guardado en Firestore.
+ * Firestore guarda las claves como texto ("1", "2"...); cualquier valor que falte
+ * o no sea un número positivo se reemplaza por el precio por defecto.
+ */
+export function resolvePrices(stored: unknown): PriceTable {
+  const source = typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>) : {};
+  const prices: PriceTable = {};
+  for (const guests of GUEST_COUNTS) {
+    const value = source[String(guests)];
+    prices[guests] =
+      typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : DEFAULT_PRICES[guests];
+  }
+  return prices;
+}
+
+/** El precio más barato de la tabla, para el cartel "desde $... / noche". */
+export const lowestPrice = (prices: PriceTable) => Math.min(...Object.values(prices));
+
+export function calculateTotal(
+  checkIn: string,
+  checkOut: string,
+  guests: number,
+  prices: PriceTable = DEFAULT_PRICES,
+): number {
   const nights = countNights(checkIn, checkOut);
-  const pricePerNight = PRICE_PER_NIGHT[guests];
+  const pricePerNight = prices[guests];
   if (nights <= 0 || !pricePerNight) return 0;
   return nights * pricePerNight;
 }

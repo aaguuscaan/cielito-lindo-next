@@ -19,6 +19,7 @@ import {
   updateCabinContent,
 } from '@/lib/firestore';
 import { deleteCabinImage, uploadCabinImage } from '@/lib/storage';
+import { GUEST_COUNTS, resolvePrices } from '@/lib/booking-rules';
 import type { Booking, Cabin, CabinImage, Review } from '@/types';
 import '@/app/admin.css';
 
@@ -46,7 +47,9 @@ export default function AdminPage() {
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [usersCount, setUsersCount] = useState(0);
   const [cabin, setCabin] = useState<Cabin | null>(null);
-  const [precio, setPrecio] = useState('');
+  // Precio por noche según cantidad de personas, como texto mientras se edita: { 1: '100000', ... }
+  const [precios, setPrecios] = useState<Record<number, string>>({});
+  const [contentError, setContentError] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [savingContent, setSavingContent] = useState(false);
   const [contentSaved, setContentSaved] = useState(false);
@@ -82,7 +85,8 @@ export default function AdminPage() {
     getCabin()
       .then((value) => {
         setCabin(value);
-        setPrecio(value.precio ? String(value.precio) : '');
+        const table = resolvePrices(value.preciosPorPersonas);
+        setPrecios(Object.fromEntries(GUEST_COUNTS.map((guests) => [guests, String(table[guests])])));
         setDescripcion(value.descripcion ?? '');
       })
       .catch(() => setCabin({}));
@@ -115,12 +119,27 @@ export default function AdminPage() {
   }
 
   async function saveContent() {
-    setSavingContent(true);
     setContentSaved(false);
+    setContentError('');
+
+    // Todos los precios tienen que ser números enteros mayores a 0.
+    const preciosPorPersonas: Record<string, number> = {};
+    for (const guests of GUEST_COUNTS) {
+      const value = Number(precios[guests]);
+      if (!Number.isInteger(value) || value <= 0) {
+        setContentError(`Revisá el precio para ${guests} ${guests === 1 ? 'persona' : 'personas'}.`);
+        return;
+      }
+      preciosPorPersonas[guests] = value;
+    }
+
+    setSavingContent(true);
     try {
-      await updateCabinContent({ precio: Number(precio) || 0, descripcion });
-      setCabin((current) => ({ ...current, precio: Number(precio) || 0, descripcion }));
+      await updateCabinContent({ preciosPorPersonas, descripcion });
+      setCabin((current) => ({ ...current, preciosPorPersonas, descripcion }));
       setContentSaved(true);
+    } catch {
+      setContentError('No se pudieron guardar los cambios.');
     } finally {
       setSavingContent(false);
     }
@@ -292,21 +311,31 @@ export default function AdminPage() {
         {tab === 'contenido' && (
           <div className="admin-card">
             <div className="admin-card__header">
-              <span className="admin-card__title">Precio y descripción</span>
+              <span className="admin-card__title">Precios y descripción</span>
             </div>
-            <div className="admin-form-row">
-              <label className="form-label">
-                Precio por noche (base)
-                <div className="price-input-wrap">
-                  <input
-                    type="number"
-                    min={0}
-                    value={precio}
-                    onChange={(event) => setPrecio(event.target.value)}
-                    placeholder="45000"
-                  />
-                </div>
-              </label>
+            <p className="section-subtitle" style={{ marginBottom: '1rem' }}>
+              Precio por noche según la cantidad de personas. Se usa para calcular el total de cada reserva.
+            </p>
+            <div
+              className="admin-form-row"
+              style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}
+            >
+              {GUEST_COUNTS.map((guests) => (
+                <label className="form-label" key={guests}>
+                  {guests} {guests === 1 ? 'persona' : 'personas'}
+                  <div className="price-input-wrap">
+                    <input
+                      type="number"
+                      min={1}
+                      step={1000}
+                      value={precios[guests] ?? ''}
+                      onChange={(event) =>
+                        setPrecios((current) => ({ ...current, [guests]: event.target.value }))
+                      }
+                    />
+                  </div>
+                </label>
+              ))}
             </div>
             <label className="form-label">
               Descripción
@@ -322,6 +351,7 @@ export default function AdminPage() {
               {savingContent ? 'Guardando…' : 'Guardar cambios'}
             </button>
             {contentSaved && <p>Cambios guardados.</p>}
+            {contentError && <p>{contentError}</p>}
           </div>
         )}
 

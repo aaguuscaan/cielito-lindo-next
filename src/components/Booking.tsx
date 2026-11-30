@@ -2,8 +2,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { getBlockedDates } from '@/lib/firestore';
-import { MAX_GUESTS, MIN_PRICE, PRICE_PER_NIGHT, calculateTotal, countNights } from '@/lib/booking-rules';
+import { getBlockedDates, getCabin } from '@/lib/firestore';
+import {
+  DEFAULT_PRICES,
+  GUEST_COUNTS,
+  calculateTotal,
+  countNights,
+  lowestPrice,
+  resolvePrices,
+} from '@/lib/booking-rules';
 
 const MONTHS = [
   'Enero',
@@ -21,7 +28,6 @@ const MONTHS = [
 ];
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const WEEKDAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const GUEST_OPTIONS = Array.from({ length: MAX_GUESTS }, (_, index) => index + 1);
 const DAY_MS = 86_400_000;
 
 const money = (value: number) => `$${value.toLocaleString('es-AR')}`;
@@ -66,6 +72,7 @@ export function Booking() {
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [blocked, setBlocked] = useState<string[]>([]);
+  const [prices, setPrices] = useState(DEFAULT_PRICES);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [guests, setGuests] = useState(2);
@@ -78,12 +85,16 @@ export function Booking() {
     getBlockedDates()
       .then(setBlocked)
       .catch(() => setBlocked([]));
+    // Precios que configura la administradora desde el panel.
+    getCabin()
+      .then((cabin) => setPrices(resolvePrices(cabin.preciosPorPersonas)))
+      .catch(() => {});
   }, []);
 
   const days = useMemo(() => monthGrid(view), [view]);
   const nights = start && end ? countNights(start, end) : 0;
   // Solo es una estimación para mostrar: el precio real lo calcula el servidor.
-  const estimatedTotal = start && end ? calculateTotal(start, end, guests) : 0;
+  const estimatedTotal = start && end ? calculateTotal(start, end, guests, prices) : 0;
 
   function changeMonth(delta: number) {
     setView(new Date(view.getFullYear(), view.getMonth() + delta, 1));
@@ -237,7 +248,7 @@ export function Booking() {
             <div className="booking-card">
               <div className="booking-card__title">Reservar cabaña</div>
               <div className="booking-card__price">
-                desde <strong>{money(MIN_PRICE)}</strong> / noche
+                desde <strong>{money(lowestPrice(prices))}</strong> / noche
               </div>
 
               <div className="booking-dates-display">
@@ -254,7 +265,7 @@ export function Booking() {
               <div className={`booking-summary ${end ? 'visible' : ''}`}>
                 <div className="booking-summary-row">
                   <span>
-                    {nights} {nights === 1 ? 'noche' : 'noches'} × {money(PRICE_PER_NIGHT[guests])}
+                    {nights} {nights === 1 ? 'noche' : 'noches'} × {money(prices[guests])}
                   </span>
                   <span>{money(estimatedTotal)}</span>
                 </div>
@@ -272,7 +283,7 @@ export function Booking() {
                     value={guests}
                     onChange={(event) => setGuests(Number(event.target.value))}
                   >
-                    {GUEST_OPTIONS.map((value) => (
+                    {GUEST_COUNTS.map((value) => (
                       <option key={value} value={value}>
                         {value} {value === 1 ? 'persona' : 'personas'}
                       </option>

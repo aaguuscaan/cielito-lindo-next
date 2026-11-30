@@ -61,7 +61,7 @@ export async function getAllReviews(): Promise<Review[]> {
 
 export const deleteReview = (id: string) => deleteDoc(doc(db, 'reviews', id));
 
-export const updateCabinContent = (data: Pick<Cabin, 'precio' | 'descripcion'>) =>
+export const updateCabinContent = (data: Pick<Cabin, 'preciosPorPersonas' | 'descripcion'>) =>
   setDoc(doc(db, 'cabins', 'cielito-lindo'), data, { merge: true });
 
 export const addCabinImage = (image: CabinImage) =>

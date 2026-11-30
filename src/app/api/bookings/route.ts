@@ -5,6 +5,7 @@ import {
   calculateTotal,
   dateFromKey,
   rangesOverlap,
+  resolvePrices,
   validateBookingRequest,
   type BookingRequest,
 } from '@/lib/booking-rules';
@@ -51,7 +52,7 @@ export async function GET() {
  * Crea una reserva. Todo lo importante se decide acá, en el servidor:
  *  1. Verifica quién es el usuario (token de Firebase Auth).
  *  2. Valida las fechas, la cantidad de personas y el teléfono.
- *  3. Calcula el precio (el navegador no puede mandarlo).
+ *  3. Calcula el precio con la tabla guardada en Firestore (el navegador no puede mandarlo).
  *  4. Dentro de una transacción, comprueba que no se superponga con otra reserva.
  */
 export async function POST(request: Request) {
@@ -78,20 +79,22 @@ export async function POST(request: Request) {
   const start = dateFromKey(data.fechaIngreso);
   const end = dateFromKey(data.fechaSalida);
 
-  // 3. Precio calculado en el servidor
-  const precioTotal = calculateTotal(data.fechaIngreso, data.fechaSalida, data.cantidadPersonas);
-
-  // 4. Transacción: chequeo de superposición + creación
+  // 3 y 4. Transacción: precio + chequeo de superposición + creación
   const db = adminDb();
   const cabinRef = db.collection('cabins').doc(CABIN_ID);
   const bookingRef = db.collection('bookings').doc();
+  let precioTotal = 0;
 
   try {
     await db.runTransaction(async (transaction) => {
       // Todas las reservas leen y escriben el documento de la cabaña. Así, si dos
       // personas reservan al mismo tiempo, Firestore hace reintentar a una de las
       // dos y en el reintento ya ve la reserva de la otra.
-      await transaction.get(cabinRef);
+      const cabin = await transaction.get(cabinRef);
+
+      // Precio calculado en el servidor con la tabla que edita la administradora en el panel.
+      const prices = resolvePrices(cabin.data()?.preciosPorPersonas);
+      precioTotal = calculateTotal(data.fechaIngreso, data.fechaSalida, data.cantidadPersonas, prices);
 
       // Reservas que terminan después de nuestro ingreso (las demás no pueden chocar).
       const candidates = await transaction.get(

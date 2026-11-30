@@ -21,7 +21,7 @@ Es la migración a Next.js de un sitio que estaba hecho en HTML, CSS y JavaScrip
 
 - Dashboard con estadísticas.
 - Reservas: filtrar, confirmar, cancelar o eliminar.
-- Edición de precio y descripción de la cabaña.
+- Tabla de precios por noche según la cantidad de personas (1 a 6) y descripción de la cabaña.
 - Galería: subir y borrar fotos (Firebase Storage).
 - Moderación de reseñas.
 
@@ -38,7 +38,7 @@ Las reservas **no se crean desde el navegador**. El formulario manda los datos a
 
 1. Verifica el token de Firebase Auth del usuario.
 2. Valida las fechas (no pasadas, salida posterior al ingreso, máximo 30 noches), la cantidad de personas y el teléfono.
-3. **Calcula el precio** con la tabla de `src/lib/booking-rules.ts`. El navegador solo muestra una estimación.
+3. **Calcula el precio** con la tabla de precios que la administradora edita en el panel (`cabins/cielito-lindo` → `preciosPorPersonas`). Si falta algún valor, usa los precios por defecto de `src/lib/booking-rules.ts`. El navegador solo muestra una estimación.
 4. Dentro de una **transacción de Firestore**, comprueba que las fechas no se superpongan con otra reserva pendiente o confirmada. Si dos personas reservan a la vez, solo entra una.
 
 El calendario pide las noches ocupadas a `GET /api/bookings`, que devuelve solo fechas, sin datos personales de otros huéspedes.
@@ -99,7 +99,7 @@ src/
 ├── components/               Secciones de la página (Navbar, Hero, Booking, Reviews…)
 ├── hooks/useAuth.ts          Usuario logueado
 ├── lib/
-│   ├── booking-rules.ts      Precios y validación de reservas (fuente de verdad)
+│   ├── booking-rules.ts      Cálculo de precios y validación de reservas
 │   ├── firebase.ts           SDK de Firebase para el navegador
 │   ├── firebase-admin.ts     SDK de Firebase Admin (solo servidor)
 │   ├── auth.ts               Login, registro y Google
@@ -116,7 +116,7 @@ storage.rules                 Reglas de Storage
 | --- | --- |
 | `users` | Nombre, email, teléfono y rol (`guest` / `admin`) |
 | `bookings` | Reservas: fechas, personas, precio total, estado (`pendiente` / `confirmada` / `cancelada`) |
-| `cabins/cielito-lindo` | Precio, descripción e imágenes de la cabaña |
+| `cabins/cielito-lindo` | Tabla de precios por cantidad de personas (`preciosPorPersonas`), descripción e imágenes |
 | `reviews` | Reseñas de los huéspedes |
 | `contactMessages` | Mensajes del formulario de contacto |
 

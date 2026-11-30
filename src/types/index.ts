@@ -26,7 +26,8 @@ export interface CabinImage {
   path: string;
 }
 export interface Cabin {
-  precio?: number;
+  /** Precio por noche según cantidad de personas: { "1": 100000, "2": 100000, ... } */
+  preciosPorPersonas?: Record<string, number>;
   descripcion?: string;
   imagenes?: CabinImage[];
 }
