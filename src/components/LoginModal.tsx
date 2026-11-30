@@ -3,6 +3,28 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { login, loginWithGoogle, register } from '@/lib/auth';
 
+/** Traduce los errores más comunes de Firebase al entrar con Google. */
+function googleErrorMessage(error: unknown): string {
+  const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Se cerró la ventana de Google antes de terminar.';
+    case 'auth/popup-blocked':
+      return 'El navegador bloqueó la ventana de Google. Permití las ventanas emergentes para este sitio.';
+    case 'auth/unauthorized-domain':
+      return 'Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados).';
+    case 'auth/operation-not-allowed':
+      return 'El inicio de sesión con Google no está activado en Firebase.';
+    case 'auth/network-request-failed':
+      return 'No hay conexión. Probá de nuevo.';
+    case 'permission-denied':
+      return 'Entraste con Google, pero Firestore no dejó guardar tu usuario. Revisá que las reglas estén publicadas.';
+    default:
+      return `No se pudo iniciar sesión con Google${code ? ` (${code})` : ''}.`;
+  }
+}
+
 export function LoginModal() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'login' | 'register'>('login');
@@ -65,7 +87,10 @@ export function LoginModal() {
                 onClick={() =>
                   loginWithGoogle()
                     .then(() => setOpen(false))
-                    .catch(() => setError('No se pudo iniciar sesión con Google.'))
+                    .catch((error) => {
+                      console.error('Error al iniciar sesión con Google:', error);
+                      setError(googleErrorMessage(error));
+                    })
                 }
               >
                 Continuar con Google
