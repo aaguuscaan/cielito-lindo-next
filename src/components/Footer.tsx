@@ -1,4 +1,4 @@
-import { Logo } from '@/components/ui/Logo';
+import { FullLogo } from '@/components/ui/Logo';
 import { SITE, whatsappLink } from '@/lib/site';
 
 export function Footer() {
@@ -7,7 +7,7 @@ export function Footer() {
       <div className="container">
         <div className="footer__grid">
           <div>
-            <Logo withTagline />
+            <FullLogo tone="light" width={220} />
             <p className="footer__desc">
               Una cabaña en las Sierras de Córdoba para reconectar con la naturaleza, el silencio y lo que
               realmente importa.

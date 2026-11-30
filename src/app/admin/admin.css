@@ -29,8 +29,11 @@
   padding: 0 0.6rem;
 }
 .admin-sidebar .logo__name {
-  font-size: 1.05rem;
-  letter-spacing: 0.12em;
+  font-size: 0.88rem;
+  letter-spacing: 0.2em;
+}
+.admin-sidebar .logo__mark {
+  width: 46px;
 }
 .admin-sidebar__label {
   padding: 0 0.8rem;
@@ -597,4 +600,11 @@
     min-width: 0;
     width: 100%;
   }
+}
+
+.form-message code {
+  font-size: 0.8em;
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.06);
 }

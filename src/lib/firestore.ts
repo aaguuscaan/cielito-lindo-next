@@ -49,8 +49,13 @@ export async function getCabin(): Promise<Cabin> {
   return snapshot.data() ?? {};
 }
 
-/** Imagen lista para mostrar, sin importar con qué panel (Next o HTML) se subió. */
-export interface GalleryImage extends CabinImage {
+/** Imagen lista para mostrar, sin importar con qué panel (Next o HTML) ni dónde se subió. */
+export interface GalleryImage {
+  url: string;
+  /** Foto en Cloudinary. */
+  publicId?: string;
+  /** Foto en Firebase Storage (las primeras, o las del sitio HTML). */
+  path?: string;
   /** El valor exacto guardado en Firestore, necesario para poder borrarlo. */
   stored: StoredCabinImage;
 }
@@ -65,8 +70,8 @@ export function normalizeImages(images: StoredCabinImage[] | undefined): Gallery
   return (images ?? [])
     .map((stored) =>
       typeof stored === 'string'
-        ? { url: stored, path: pathFromUrl(stored), stored }
-        : { url: stored.url, path: stored.path, stored },
+        ? { url: stored, path: pathFromUrl(stored) || undefined, stored }
+        : { url: stored.url, publicId: stored.publicId, path: stored.path, stored },
     )
     .filter((image) => image.url);
 }

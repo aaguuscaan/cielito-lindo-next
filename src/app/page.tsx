@@ -10,7 +10,7 @@ import { Navbar } from '@/components/Navbar';
 import { Reviews } from '@/components/Reviews';
 import { Services } from '@/components/Services';
 import { ClientEffects } from '@/components/ui/ClientEffects';
-import { Logo } from '@/components/ui/Logo';
+import { FullLogo } from '@/components/ui/Logo';
 import { Toaster } from '@/components/ui/Toaster';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { whatsappLink } from '@/lib/site';
@@ -23,7 +23,7 @@ export default function Home() {
       </a>
       <ClientEffects />
       <div className="page-loader" id="page-loader" aria-hidden="true">
-        <Logo withTagline />
+        <FullLogo tone="light" />
       </div>
 
       <Navbar />

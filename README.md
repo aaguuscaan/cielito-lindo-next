@@ -13,12 +13,13 @@ La interfaz sigue la carpeta de diseño UX/UI hecha en Canva (investigación, MV
 | UI kit | En el código |
 | --- | --- |
 | Paleta: Warm Ivory `#FAEFE7`, Sand Beige `#E8DFC9`, Natural Wood `#C9AB7C`, Soft Terracotta `#B87852`, Walnut Brown `#5B4B38`, Muted Olive `#7B8D62`, Charcoal `#2A2A26` | Variables CSS en `src/app/globals.css` |
+| Nombre en el logo | Jost Light, espaciado amplio |
 | Títulos: Canela, en mayúsculas, espaciado +80 | Cormorant Garamond (alternativa libre a Canela), `letter-spacing: .08em` |
 | Subtítulos: GT America Medium, mayúsculas, +120 | Inter 500, `letter-spacing: .12em` |
 | Texto: Inter Regular, +20 | Inter, `letter-spacing: .02em` |
 | Íconos de línea | [Lucide](https://lucide.dev/) |
 | Botones, nav bar, log in | Clases `.btn`, `.navbar`, `.modal` |
-| Logo (sol detrás de las sierras) | `src/components/ui/Logo.tsx` y `src/app/icon.svg` |
+| Logo (sierras con el sol) | `public/logo/` (versión oscura y clara, sin fondo), `src/components/ui/Logo.tsx`, ícono `src/app/icon.png` e imagen para compartir `src/app/opengraph-image.png` |
 
 Para que el texto blanco de los botones se lea bien (contraste AA de 4.5:1), los botones usan una versión un poco más oscura del terracota (`#9E6240`) y del oliva (`#5F6E4A`). Los colores originales de la paleta se usan en fondos, detalles y gráficos.
 
@@ -42,7 +43,7 @@ También hay **modo oscuro**, la página se adapta a celulares (los mockups del 
 - **Reservas**: filtrar por estado, buscar, confirmar, cancelar, escribirle al huésped por WhatsApp o eliminar.
 - **Calendario**: ocupación de cada día (pendiente / confirmada / bloqueada) y **bloqueo de fechas** (mantenimiento, uso propio, reservas por otro medio).
 - **Configuración**: precio por noche según la cantidad de personas (1 a 6) y descripción de la cabaña.
-- **Galería**: subir fotos (varias a la vez o arrastrándolas, con barra de progreso) y borrarlas. Se muestran en la página.
+- **Galería**: subir fotos a Cloudinary (varias a la vez o arrastrándolas, con barra de progreso) y borrarlas. Se muestran en la página.
 - **Reseñas**: moderación.
 - **Mensajes**: consultas del formulario de contacto, marcar como leídas, responder por email y eliminar.
 
@@ -50,7 +51,8 @@ También hay **modo oscuro**, la página se adapta a celulares (los mockups del 
 
 - [Next.js 16](https://nextjs.org/) (App Router) + React 19 + TypeScript
 - CSS propio con variables (`src/app/globals.css` y `src/app/admin/admin.css`)
-- Firebase: Authentication, Cloud Firestore y Storage
+- Firebase: Authentication y Cloud Firestore
+- Cloudinary: fotos de la galería (plan gratis)
 - `firebase-admin` en el servidor (ruta de API de Next.js)
 - Lucide (íconos) y Fontsource (tipografías servidas desde el propio sitio)
 
@@ -71,7 +73,8 @@ Las reglas de Firestore (`firestore.rules`) no dejan crear reservas desde el nav
 
 - Reglas de Firestore y Storage con permisos mínimos: cada huésped ve solo sus reservas; reseñas y mensajes validan campos, largos y fecha del servidor; nadie puede darse el rol de admin.
 - El panel verifica el rol antes de mostrarse, y las reglas lo vuelven a verificar en cada lectura y escritura.
-- La clave de la cuenta de servicio vive solo en variables de entorno del servidor.
+- La clave de la cuenta de servicio y la de Cloudinary viven solo en variables de entorno del servidor.
+- Las fotos se suben a Cloudinary con una firma que da el servidor (`/api/cloudinary`) solo a administradores; también el borrado pasa por el servidor.
 
 ## Compatibilidad con el sitio HTML
 
@@ -104,6 +107,9 @@ El sitio queda en http://localhost:3000.
 | `FIREBASE_ADMIN_PROJECT_ID` | Servidor | ID del proyecto de Firebase |
 | `FIREBASE_ADMIN_CLIENT_EMAIL` | Servidor | Cuenta de servicio (ver abajo) |
 | `FIREBASE_ADMIN_PRIVATE_KEY` | Servidor | Cuenta de servicio (ver abajo) |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Navegador | Cloudinary → Dashboard → *Cloud name* |
+| `CLOUDINARY_API_KEY` | Servidor | Cloudinary → Settings → API Keys |
+| `CLOUDINARY_API_SECRET` | Servidor | Cloudinary → Settings → API Keys (secreta) |
 
 Las variables `FIREBASE_ADMIN_*` salen de Firebase Console → Configuración del proyecto → **Cuentas de servicio** → **Generar nueva clave privada**. Del JSON descargado se copian `project_id`, `client_email` y `private_key`. Son secretas: nunca llevan el prefijo `NEXT_PUBLIC_` y no se suben al repositorio.
 
@@ -120,7 +126,15 @@ Las variables `FIREBASE_ADMIN_*` salen de Firebase Console → Configuración de
    firebase deploy --only firestore:rules,storage
    ```
 
-   También se pueden copiar a mano en la pestaña **Reglas** de Firestore y de Storage.
+   También se pueden copiar a mano en la pestaña **Reglas** de Firestore. `storage.rules` solo hace falta si algún día se activa Firebase Storage (requiere el plan Blaze); hoy las fotos van a Cloudinary.
+
+### Cloudinary (fotos de la galería)
+
+1. Crear una cuenta gratis en [cloudinary.com](https://cloudinary.com/) (no pide tarjeta).
+2. En el Dashboard copiar el **Cloud name**; en Settings → API Keys, la **API Key** y el **API Secret**.
+3. Cargar las tres variables en Vercel (y en `.env.local` para probar en tu compu) y volver a desplegar.
+
+Las fotos quedan en la carpeta `cielito-lindo` de Cloudinary. Las que se habían subido antes a Firebase Storage se siguen mostrando y se pueden borrar.
 
 ### Dar rol de administrador
 
@@ -137,13 +151,16 @@ src/
 ├── app/
 │   ├── page.tsx                 Página pública
 │   ├── layout.tsx               Layout raíz, tipografías, SEO y tema claro/oscuro
-│   ├── icon.svg                 Ícono del sitio (logo)
+│   ├── icon.png, apple-icon.png Ícono del sitio (logo)
+│   ├── opengraph-image.png      Imagen al compartir el link
 │   ├── globals.css              Estilos y tokens del UI kit
 │   ├── admin/
 │   │   ├── page.tsx             Panel: acceso, menú lateral y carga de datos
 │   │   ├── layout.tsx           Título y noindex del panel
 │   │   └── admin.css
-│   └── api/bookings/route.ts    API de reservas (servidor)
+│   └── api/
+│       ├── bookings/route.ts    API de reservas (servidor)
+│       └── cloudinary/route.ts  Firma y borrado de fotos (solo admin)
 ├── components/                  Secciones de la página (Navbar, Hero, Booking, Reviews…)
 │   ├── admin/                   Secciones del panel (Dashboard, Reservas, Calendario…)
 │   └── ui/                      Logo, avisos (toasts), ícono de WhatsApp, animaciones
@@ -159,9 +176,13 @@ src/
 │   ├── firebase-admin.ts        SDK de Firebase Admin (solo servidor)
 │   ├── auth.ts                  Login, registro, Google y mensajes de error
 │   ├── firestore.ts             Lecturas y escrituras de Firestore
-│   └── storage.ts               Subida de imágenes
+│   ├── cloudinary.ts            Subida y borrado de fotos (navegador)
+│   ├── cloudinary-server.ts     Configuración y firma (servidor)
+│   ├── server-auth.ts           Verifica que el pedido sea de un admin
+│   └── storage.ts               Borrado de fotos viejas de Firebase Storage
 └── types/index.ts               Tipos de datos
-tests/                           Pruebas de booking-rules y stats
+public/logo/                     Logo (versión oscura y clara)
+tests/                           Pruebas de reservas, dashboard y firma de Cloudinary
 firestore.rules                  Reglas de Firestore
 storage.rules                    Reglas de Storage
 ```

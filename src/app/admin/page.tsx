@@ -133,7 +133,7 @@ export default function AdminPage() {
   return (
     <div className="admin">
       <aside className={`admin-sidebar ${menuOpen ? 'open' : ''}`} aria-label="Menú del panel">
-        <Logo />
+        <Logo tone="light" />
         <span className="admin-sidebar__label">Panel de administrador</span>
         <ul className="admin-nav">
           {SECTIONS.map(({ id, label, Icon }) => (
@@ -204,7 +204,9 @@ export default function AdminPage() {
               <CalendarPanel bookings={data.bookings} onChange={update('bookings')} />
             )}
             {section === 'configuracion' && <SettingsPanel cabin={data.cabin} onChange={update('cabin')} />}
-            {section === 'galeria' && <GalleryPanel cabin={data.cabin} onChange={update('cabin')} />}
+            {section === 'galeria' && user && (
+              <GalleryPanel cabin={data.cabin} user={user} onChange={update('cabin')} />
+            )}
             {section === 'resenas' && <ReviewsPanel reviews={data.reviews} onChange={update('reviews')} />}
             {section === 'mensajes' && (
               <MessagesPanel messages={data.messages} onChange={update('messages')} />

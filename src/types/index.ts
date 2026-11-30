@@ -38,14 +38,18 @@ export interface ContactMessage {
   leido: boolean;
 }
 
-/** Imagen de la galería como la guarda el panel de Next. */
+/**
+ * Imagen de la galería como la guarda el panel de Next.
+ * Las nuevas están en Cloudinary (`publicId`); las primeras se subieron a Firebase Storage (`path`).
+ */
 export interface CabinImage {
   url: string;
-  path: string;
+  publicId?: string;
+  path?: string;
 }
 
 /**
- * Imagen tal como está guardada en Firestore. El panel de Next guarda { url, path };
+ * Imagen tal como está guardada en Firestore. El panel de Next guarda un objeto;
  * el panel del sitio HTML guarda solo la URL como texto. Se aceptan los dos formatos.
  */
 export type StoredCabinImage = CabinImage | string;

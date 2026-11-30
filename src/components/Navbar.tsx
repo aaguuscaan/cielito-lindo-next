@@ -64,7 +64,7 @@ export function Navbar() {
     <header className={`navbar ${scrolled ? 'scrolled' : ''} ${open ? 'menu-open' : ''}`}>
       <nav className="navbar__inner" aria-label="Principal">
         <a href="#inicio" aria-label="Cielito Lindo — inicio">
-          <Logo />
+          <Logo tone="auto" />
         </a>
 
         <ul className={`navbar__links ${open ? 'open' : ''}`} id="nav-links">

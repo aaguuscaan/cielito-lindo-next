@@ -3,6 +3,7 @@ import '@fontsource/cormorant-garamond/400.css';
 import '@fontsource/cormorant-garamond/400-italic.css';
 import '@fontsource/cormorant-garamond/500.css';
 import '@fontsource-variable/inter';
+import '@fontsource/jost/300.css';
 import './globals.css';
 import { SITE } from '@/lib/site';
 
@@ -16,7 +17,6 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${SITE.name} — Cabaña en Villa Yacanto`,
     description: SITE.description,
-    images: ['/images/hero.jpg'],
     locale: 'es_AR',
     type: 'website',
   },
