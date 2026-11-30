@@ -22,3 +22,5 @@ out/
 
 # Archivos temporales de migración
 work/
+# TypeScript
+*.tsbuildinfo

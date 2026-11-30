@@ -1,4 +1,5 @@
 'use client';
+
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { storage } from './firebase';
 import type { CabinImage } from '@/types';

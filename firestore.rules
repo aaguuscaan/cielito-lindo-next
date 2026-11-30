@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore para Cielito Lindo.
+// Publicarlas con: firebase deploy --only firestore:rules (ver README).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rol == 'admin';
+    }
+
+    // Usuarios: cada uno crea su propio documento, siempre como 'guest'.
+    // Nadie puede cambiarse el rol desde el navegador (los admins se asignan a mano en la consola).
+    match /users/{userId} {
+      allow read: if (signedIn() && request.auth.uid == userId) || isAdmin();
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.rol == 'guest';
+      allow update: if signedIn() && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rol', 'creadoEn']);
+      allow delete: if isAdmin();
+    }
+
+    // Reservas: se CREAN solo desde el servidor (/api/bookings con firebase-admin),
+    // que valida fechas, superposición y precio. Por eso acá create = false.
+    match /bookings/{bookingId} {
+      // Cada huésped ve sus reservas; el admin ve todas. El calendario público
+      // pide solo las fechas ocupadas a GET /api/bookings (sin mails ni teléfonos).
+      allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if false;
+      allow update, delete: if isAdmin();
+    }
+
+    match /cabins/{cabinId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.puntuacion is int
+        && request.resource.data.puntuacion >= 1
+        && request.resource.data.puntuacion <= 5
+        && request.resource.data.comentario is string
+        && request.resource.data.comentario.size() >= 10
+        && request.resource.data.comentario.size() <= 1000;
+      allow update, delete: if isAdmin();
+    }
+
+    match /contactMessages/{messageId} {
+      allow create: if request.resource.data.mensaje is string
+        && request.resource.data.mensaje.size() <= 2000;
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}
