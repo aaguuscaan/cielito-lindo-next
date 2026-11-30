@@ -10,35 +10,46 @@ import { Navbar } from '@/components/Navbar';
 import { Reviews } from '@/components/Reviews';
 import { Services } from '@/components/Services';
 import { ClientEffects } from '@/components/ui/ClientEffects';
+import { Logo } from '@/components/ui/Logo';
+import { Toaster } from '@/components/ui/Toaster';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { whatsappLink } from '@/lib/site';
 
 export default function Home() {
   return (
     <>
+      <a className="skip-link" href="#sobre">
+        Saltar al contenido
+      </a>
       <ClientEffects />
-      <div id="page-loader">
-        <div className="loader-logo">Cielito Lindo</div>
-        <div className="loader-bar" />
+      <div className="page-loader" id="page-loader" aria-hidden="true">
+        <Logo withTagline />
       </div>
+
+      <Navbar />
+      <main>
+        <Hero />
+        <About />
+        <Gallery />
+        <Services />
+        <Booking />
+        <Reviews />
+        <Location />
+        <Contact />
+      </main>
+      <Footer />
+
       <a
-        href="https://wa.me/5493516000000?text=Hola!%20Me%20interesa%20reservar%20la%20caba%C3%B1a%20Cielito%20Lindo."
+        href={whatsappLink('¡Hola! Me interesa reservar la cabaña Cielito Lindo.')}
         target="_blank"
         rel="noreferrer"
         className="whatsapp-float"
-        aria-label="Contactar por WhatsApp"
+        aria-label="Escribinos por WhatsApp"
       >
-        ◔
+        <WhatsAppIcon />
       </a>
-      <Navbar />
-      <Hero />
-      <About />
-      <Gallery />
-      <Services />
-      <Booking />
-      <Reviews />
-      <Location />
-      <Contact />
-      <Footer />
       <LoginModal />
+      <Toaster />
     </>
   );
 }

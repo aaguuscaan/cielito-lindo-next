@@ -18,6 +18,11 @@ const ACTIVE_STATES = ['pendiente', 'confirmada'];
 
 class OverlapError extends Error {}
 
+/** Fecha guardada en Firestore (Timestamp) → Date. Devuelve null si el dato está mal cargado. */
+function toDate(value: unknown): Date | null {
+  return value instanceof Timestamp ? value.toDate() : null;
+}
+
 /** Convierte una fecha a 'YYYY-MM-DD' en horario de Argentina. */
 const toArgentinaKey = (date: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Cordoba' }).format(date);
@@ -33,10 +38,11 @@ export async function GET() {
 
     const nights = new Set<string>();
     for (const doc of snapshot.docs) {
-      const { fechaIngreso, fechaSalida } = doc.data();
-      const end = fechaSalida.toDate().getTime();
+      const start = toDate(doc.data().fechaIngreso);
+      const end = toDate(doc.data().fechaSalida);
+      if (!start || !end) continue;
       // Se marca cada noche desde el ingreso hasta el día anterior a la salida.
-      for (let time = fechaIngreso.toDate().getTime(); time < end; time += 86_400_000) {
+      for (let time = start.getTime(); time < end.getTime(); time += 86_400_000) {
         nights.add(toArgentinaKey(new Date(time)));
       }
     }
@@ -102,12 +108,13 @@ export async function POST(request: Request) {
       );
       const overlaps = candidates.docs.some((doc) => {
         const booking = doc.data();
+        const otherStart = toDate(booking.fechaIngreso);
+        const otherEnd = toDate(booking.fechaSalida);
         return (
           ACTIVE_STATES.includes(booking.estado) &&
-          rangesOverlap(
-            { start, end },
-            { start: booking.fechaIngreso.toDate(), end: booking.fechaSalida.toDate() },
-          )
+          !!otherStart &&
+          !!otherEnd &&
+          rangesOverlap({ start, end }, { start: otherStart, end: otherEnd })
         );
       });
       if (overlaps) throw new OverlapError();

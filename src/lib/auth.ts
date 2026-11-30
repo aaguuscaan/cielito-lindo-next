@@ -3,6 +3,7 @@
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -49,4 +50,40 @@ export async function loginWithGoogle() {
   return credential;
 }
 
+export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email);
+
 export const logout = () => signOut(auth);
+
+/** Traduce los errores de Firebase Auth/Firestore a un mensaje claro en castellano. */
+export function authErrorMessage(error: unknown): string {
+  const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'El email o la contraseña no son correctos.';
+    case 'auth/invalid-email':
+      return 'El email no es válido.';
+    case 'auth/email-already-in-use':
+      return 'Ya hay una cuenta con ese email. Probá ingresar o entrar con Google.';
+    case 'auth/weak-password':
+      return 'La contraseña tiene que tener al menos 6 caracteres.';
+    case 'auth/too-many-requests':
+      return 'Hubo demasiados intentos. Esperá unos minutos y probá de nuevo.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Se cerró la ventana de Google antes de terminar.';
+    case 'auth/popup-blocked':
+      return 'El navegador bloqueó la ventana de Google. Permití las ventanas emergentes para este sitio.';
+    case 'auth/unauthorized-domain':
+      return 'Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados).';
+    case 'auth/operation-not-allowed':
+      return 'Este método de inicio de sesión no está activado en Firebase.';
+    case 'auth/network-request-failed':
+      return 'No hay conexión. Probá de nuevo.';
+    case 'permission-denied':
+      return 'Firebase no dejó guardar tus datos. Revisá que las reglas de Firestore estén publicadas.';
+    default:
+      return `No se pudo completar la operación${code ? ` (${code})` : ''}. Intentá nuevamente.`;
+  }
+}

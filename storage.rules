@@ -2,18 +2,31 @@ rules_version = '2';
 
 // Reglas de Firebase Storage: las fotos de la galería son públicas,
 // pero solo el admin puede subirlas o borrarlas.
+// Igual que en firestore.rules, el rol puede estar en `rol` (sitio Next) o en `role` (sitio HTML).
 service firebase.storage {
   match /b/{bucket}/o {
     function isAdmin() {
+      let user = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
       return request.auth != null
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.rol == 'admin';
+        && (user.get('rol', '') == 'admin' || user.get('role', '') == 'admin');
     }
 
+    function isImage() {
+      return request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Fotos subidas desde el panel de Next.
     match /cabins/{fileName} {
       allow read: if true;
-      allow create, update: if isAdmin()
-        && request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+      allow create, update: if isAdmin() && isImage();
+      allow delete: if isAdmin();
+    }
+
+    // Fotos subidas desde el panel del sitio HTML.
+    match /gallery/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isImage();
       allow delete: if isAdmin();
     }
   }

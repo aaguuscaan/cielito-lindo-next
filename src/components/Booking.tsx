@@ -1,16 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CircleCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { useAuth } from '@/hooks/useAuth';
-import { getBlockedDates, getCabin } from '@/lib/firestore';
+import { useCabin } from '@/hooks/useCabin';
+import { getBlockedDates, getMyBookings } from '@/lib/firestore';
 import {
   DEFAULT_PRICES,
   GUEST_COUNTS,
+  MAX_NIGHTS,
   calculateTotal,
   countNights,
   lowestPrice,
   resolvePrices,
 } from '@/lib/booking-rules';
+import { money, whatsappLink } from '@/lib/site';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { openLogin } from '@/components/LoginModal';
+import type { Booking as BookingType } from '@/types';
 
 const MONTHS = [
   'Enero',
@@ -29,8 +37,6 @@ const MONTHS = [
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const WEEKDAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const DAY_MS = 86_400_000;
-
-const money = (value: number) => `$${value.toLocaleString('es-AR')}`;
 
 /** Fecha local → 'YYYY-MM-DD'. */
 function toKey(date: Date): string {
@@ -63,33 +69,49 @@ function monthGrid(view: Date): (Date | null)[] {
   );
 }
 
+interface Notice {
+  type: 'error' | 'info';
+  text: string;
+}
+
+interface Confirmation {
+  start: string;
+  end: string;
+  guests: number;
+  total: number;
+}
+
 export function Booking() {
   const { user } = useAuth();
+  const cabin = useCabin();
+  const prices = useMemo(() => (cabin ? resolvePrices(cabin.preciosPorPersonas) : DEFAULT_PRICES), [cabin]);
   const todayKey = toKey(new Date());
-
-  const [view, setView] = useState(() => {
+  const firstMonth = useMemo(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
-  const [blocked, setBlocked] = useState<string[]>([]);
-  const [prices, setPrices] = useState(DEFAULT_PRICES);
+  }, []);
+
+  const [view, setView] = useState(firstMonth);
+  const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [guests, setGuests] = useState(2);
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [sending, setSending] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [myBookingsVersion, setMyBookingsVersion] = useState(0);
 
-  useEffect(() => {
+  const loadBlocked = useCallback(() => {
     getBlockedDates()
-      .then(setBlocked)
-      .catch(() => setBlocked([]));
-    // Precios que configura la administradora desde el panel.
-    getCabin()
-      .then((cabin) => setPrices(resolvePrices(cabin.preciosPorPersonas)))
-      .catch(() => {});
+      .then((dates) => setBlocked(new Set(dates)))
+      .catch(() =>
+        setNotice({ type: 'error', text: 'No se pudo cargar la disponibilidad. Recargá la página.' }),
+      );
   }, []);
+
+  useEffect(loadBlocked, [loadBlocked]);
 
   const days = useMemo(() => monthGrid(view), [view]);
   const nights = start && end ? countNights(start, end) : 0;
@@ -101,36 +123,43 @@ export function Booking() {
   }
 
   function selectDay(key: string) {
-    if (blocked.includes(key) || key < todayKey) return;
-
+    setNotice(null);
     // Primer clic (o empezar de nuevo): elige el ingreso.
     if (!start || end || key <= start) {
       setStart(key);
       setEnd('');
       return;
     }
+    if (countNights(start, key) > MAX_NIGHTS) {
+      setNotice({ type: 'info', text: `La estadía máxima es de ${MAX_NIGHTS} noches.` });
+      return;
+    }
     // Segundo clic: elige la salida, si no hay noches ocupadas en el medio.
-    if (nightsBetween(start, key).some((day) => blocked.includes(day))) {
+    if (nightsBetween(start, key).some((day) => blocked.has(day))) {
       setStart(key);
       setEnd('');
-      setNotice('Hay fechas bloqueadas en ese rango.');
+      setNotice({ type: 'info', text: 'Hay noches ocupadas en ese rango. Elegí otra fecha de ingreso.' });
       return;
     }
     setEnd(key);
-    setNotice('');
   }
 
   async function reserve() {
     if (!user) {
-      dispatchEvent(new Event('open-login'));
+      openLogin();
       return;
     }
-    if (!start || !end || !phone) {
-      setNotice('Seleccioná fechas e ingresá tu teléfono de contacto.');
+    if (!start || !end) {
+      setNotice({ type: 'error', text: 'Elegí en el calendario la fecha de ingreso y la de salida.' });
+      return;
+    }
+    if (phone.trim().length < 6) {
+      setNotice({ type: 'error', text: 'Ingresá un teléfono de contacto para coordinar la estadía.' });
       return;
     }
 
     setSending(true);
+    setNotice(null);
     try {
       const response = await fetch('/api/bookings', {
         method: 'POST',
@@ -146,67 +175,88 @@ export function Booking() {
           notas: notes,
         }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setNotice(result.error ?? 'No se pudo crear la reserva. Intentá nuevamente.');
+        setNotice({
+          type: 'error',
+          text: result.error ?? 'No se pudo crear la reserva. Intentá nuevamente.',
+        });
         return;
       }
-      setNotice(`¡Reserva solicitada con éxito! Total: ${money(result.precioTotal)}`);
+      setConfirmation({ start, end, guests, total: result.precioTotal });
       setStart('');
       setEnd('');
-      setPhone('');
       setNotes('');
+      setMyBookingsVersion((value) => value + 1);
     } catch {
-      setNotice('No se pudo crear la reserva. Intentá nuevamente.');
+      setNotice({ type: 'error', text: 'No hay conexión. Revisá tu internet e intentá nuevamente.' });
     } finally {
       setSending(false);
       // Se recargan las fechas ocupadas: puede haber reservado otra persona mientras tanto.
-      getBlockedDates()
-        .then(setBlocked)
-        .catch(() => {});
+      loadBlocked();
     }
   }
 
-  function dayClassName(key: string): string {
+  function dayState(key: string) {
+    const past = key < todayKey;
+    const isBlocked = blocked.has(key);
     const classes = ['cal-day'];
-    if (key < todayKey) classes.push('cal-day--past');
-    if (blocked.includes(key)) classes.push('cal-day--blocked');
+    if (past) classes.push('cal-day--past');
+    if (isBlocked) classes.push('cal-day--blocked');
+    if (key === todayKey) classes.push('cal-day--today');
     if (key === start) classes.push('cal-day--start');
     if (key === end) classes.push('cal-day--end');
     if (start && end && key > start && key < end) classes.push('cal-day--in-range');
-    return classes.join(' ');
+    // La salida puede caer en un día ocupado (alguien entra ese día), pero no el ingreso.
+    const canBeCheckout = !!start && !end && key > start && !past;
+    const disabled = past || (isBlocked && !canBeCheckout);
+    const label = `${formatKey(key)}${isBlocked ? ', ocupado' : past ? ', no disponible' : ', disponible'}`;
+    return { className: classes.join(' '), disabled, label };
   }
 
+  // Mensaje de WhatsApp ya escrito con los datos de la reserva (paso final del userflow).
+  const whatsappMessage = confirmation
+    ? `¡Hola! Acabo de solicitar una reserva en Cielito Lindo desde la página:\n` +
+      `• Ingreso: ${formatKey(confirmation.start)}\n• Salida: ${formatKey(confirmation.end)}\n` +
+      `• Personas: ${confirmation.guests}\n• Total: ${money(confirmation.total)}\n` +
+      `Quería coordinar el pago y la confirmación.`
+    : '';
+
   return (
-    <section className="booking-section" id="disponibilidad">
-      <div className="section-inner">
-        <div className="fade-up">
-          <span className="section-label">Disponibilidad</span>
-          <h2 className="section-title">
+    <section className="section section--alt" id="disponibilidad">
+      <div className="container">
+        <div className="section-head reveal">
+          <span className="eyebrow">Disponibilidad</span>
+          <h2 className="title">
             Elegí tus <em>fechas</em>
           </h2>
-          <p className="section-subtitle">
-            Seleccioná el día de llegada y salida. Los días marcados ya están reservados.
+          <p className="lead">
+            Tocá el día de llegada y el de salida. Los días marcados ya están reservados.
           </p>
         </div>
 
-        <div className="booking-layout">
+        <div className="booking">
           {/* Calendario */}
-          <div className="fade-up fade-up-delay-1">
-            <div className="calendar">
+          <div className="reveal">
+            <div className="card">
               <div className="calendar__header">
-                <button className="cal-nav" onClick={() => changeMonth(-1)} aria-label="Mes anterior">
-                  ←
+                <button
+                  className="calendar__nav"
+                  onClick={() => changeMonth(-1)}
+                  disabled={view <= firstMonth}
+                  aria-label="Mes anterior"
+                >
+                  <ChevronLeft size={18} />
                 </button>
-                <span className="calendar__title">
+                <span className="calendar__title" aria-live="polite">
                   {MONTHS[view.getMonth()]} {view.getFullYear()}
                 </span>
-                <button className="cal-nav" onClick={() => changeMonth(1)} aria-label="Mes siguiente">
-                  →
+                <button className="calendar__nav" onClick={() => changeMonth(1)} aria-label="Mes siguiente">
+                  <ChevronRight size={18} />
                 </button>
               </div>
 
-              <div className="calendar__days-header">
+              <div className="calendar__weekdays" aria-hidden="true">
                 {WEEKDAYS.map((day) => (
                   <span key={day}>{day}</span>
                 ))}
@@ -214,14 +264,17 @@ export function Booking() {
 
               <div className="calendar__grid">
                 {days.map((date, index) => {
-                  if (!date) return <span className="cal-day cal-day--empty" key={`empty-${index}`} />;
+                  if (!date) return <span className="cal-day" key={`empty-${index}`} />;
                   const key = toKey(date);
+                  const state = dayState(key);
                   return (
                     <button
                       key={key}
-                      className={dayClassName(key)}
-                      disabled={key < todayKey || blocked.includes(key)}
+                      className={state.className}
+                      disabled={state.disabled}
                       onClick={() => selectDay(key)}
+                      aria-label={state.label}
+                      aria-pressed={key === start || key === end}
                     >
                       {date.getDate()}
                     </button>
@@ -230,102 +283,170 @@ export function Booking() {
               </div>
             </div>
 
-            <div className="cal-legend">
-              <span>
-                <span className="legend-dot legend-dot--blocked" /> No disponible
-              </span>
-              <span>
-                <span className="legend-dot legend-dot--available" /> Check-in / Check-out
-              </span>
-              <span>
-                <span className="legend-dot legend-dot--selected" /> Rango seleccionado
-              </span>
-            </div>
+            <ul className="legend">
+              <li>
+                <span className="legend__dot legend__dot--available" /> Disponible
+              </li>
+              <li>
+                <span className="legend__dot legend__dot--unavailable" /> No disponible
+              </li>
+              <li>
+                <span className="legend__dot legend__dot--selected" /> Tu selección
+              </li>
+            </ul>
           </div>
 
           {/* Formulario de reserva */}
-          <div className="fade-up fade-up-delay-2">
-            <div className="booking-card">
-              <div className="booking-card__title">Reservar cabaña</div>
-              <div className="booking-card__price">
-                desde <strong>{money(lowestPrice(prices))}</strong> / noche
-              </div>
-
-              <div className="booking-dates-display">
-                <div className={`booking-date-box ${start ? 'filled' : ''}`}>
-                  <span className="booking-date-box__label">Check-in</span>
-                  <span className="booking-date-box__value">{start ? formatKey(start) : 'Seleccioná'}</span>
-                </div>
-                <div className={`booking-date-box ${end ? 'filled' : ''}`}>
-                  <span className="booking-date-box__label">Check-out</span>
-                  <span className="booking-date-box__value">{end ? formatKey(end) : 'Seleccioná'}</span>
-                </div>
-              </div>
-
-              <div className={`booking-summary ${end ? 'visible' : ''}`}>
-                <div className="booking-summary-row">
-                  <span>
-                    {nights} {nights === 1 ? 'noche' : 'noches'} × {money(prices[guests])}
-                  </span>
-                  <span>{money(estimatedTotal)}</span>
-                </div>
-                <div className="booking-summary-row total">
-                  <span>Total estimado</span>
-                  <span>{money(estimatedTotal)}</span>
-                </div>
-              </div>
-
-              <div className="form-field">
-                <label className="form-label">
-                  Cantidad de personas
-                  <select
-                    className="form-input"
-                    value={guests}
-                    onChange={(event) => setGuests(Number(event.target.value))}
+          <div className="reveal">
+            <div className="card">
+              {confirmation ? (
+                <div className="booking-done">
+                  <CircleCheck size={48} strokeWidth={1.4} aria-hidden="true" />
+                  <h3>¡Solicitud enviada!</h3>
+                  <p>
+                    Tu reserva del {formatKey(confirmation.start)} al {formatKey(confirmation.end)} quedó{' '}
+                    <strong>pendiente de confirmación</strong>. Total: {money(confirmation.total)}. Escribinos
+                    por WhatsApp para coordinar el pago.
+                  </p>
+                  <a
+                    className="btn btn--whatsapp btn--block"
+                    href={whatsappLink(whatsappMessage)}
+                    target="_blank"
+                    rel="noreferrer"
                   >
-                    {GUEST_COUNTS.map((value) => (
-                      <option key={value} value={value}>
-                        {value} {value === 1 ? 'persona' : 'personas'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+                    <WhatsAppIcon size={18} /> Enviar por WhatsApp
+                  </a>
+                  <button className="btn btn--dark btn--block" onClick={() => setConfirmation(null)}>
+                    Hacer otra reserva
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <h3 className="booking-card__title">Reservar cabaña</h3>
+                  <p className="booking-card__price">
+                    desde <strong>{money(lowestPrice(prices))}</strong> / noche
+                  </p>
 
-              <div className="form-field">
-                <label className="form-label">
-                  Teléfono de contacto
-                  <input
-                    className="form-input"
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    placeholder="+54 9 351 000 0000"
-                  />
-                </label>
-              </div>
+                  <div className="date-boxes">
+                    <div className={`date-box ${start ? 'date-box--filled' : ''}`}>
+                      <small>Check-in</small>
+                      <span>{start ? formatKey(start) : 'Seleccioná'}</span>
+                    </div>
+                    <div className={`date-box ${end ? 'date-box--filled' : ''}`}>
+                      <small>Check-out</small>
+                      <span>{end ? formatKey(end) : 'Seleccioná'}</span>
+                    </div>
+                  </div>
 
-              <div className="form-field">
-                <label className="form-label">
-                  Notas (opcional)
-                  <textarea
-                    className="form-input"
-                    rows={3}
-                    maxLength={500}
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                    placeholder="Llegada estimada, necesidades especiales..."
-                  />
-                </label>
-              </div>
+                  {nights > 0 && (
+                    <div className="summary">
+                      <div className="summary__row">
+                        <span>
+                          {nights} {nights === 1 ? 'noche' : 'noches'} × {money(prices[guests])}
+                        </span>
+                        <span>{money(estimatedTotal)}</span>
+                      </div>
+                      <div className="summary__row summary__row--total">
+                        <span>Total estimado</span>
+                        <span>{money(estimatedTotal)}</span>
+                      </div>
+                      <small>El precio final lo confirma el sistema al enviar la solicitud.</small>
+                    </div>
+                  )}
 
-              <button className="btn-book" onClick={reserve} disabled={sending}>
-                {sending ? 'Enviando...' : 'Confirmar reserva'}
-              </button>
-              {notice && <p>{notice}</p>}
+                  <label className="field">
+                    <span className="field__label">Cantidad de personas</span>
+                    <select
+                      className="input"
+                      value={guests}
+                      onChange={(event) => setGuests(Number(event.target.value))}
+                    >
+                      {GUEST_COUNTS.map((value) => (
+                        <option key={value} value={value}>
+                          {value} {value === 1 ? 'persona' : 'personas'} · {money(prices[value])} / noche
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="field">
+                    <span className="field__label">Teléfono de contacto</span>
+                    <input
+                      className="input"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      maxLength={30}
+                      value={phone}
+                      onChange={(event) => setPhone(event.target.value)}
+                      placeholder="+54 9 351 000 0000"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span className="field__label">Notas (opcional)</span>
+                    <textarea
+                      className="input"
+                      rows={3}
+                      maxLength={500}
+                      value={notes}
+                      onChange={(event) => setNotes(event.target.value)}
+                      placeholder="Llegada estimada, necesidades especiales..."
+                    />
+                  </label>
+
+                  <button className="btn btn--dark btn--block" onClick={reserve} disabled={sending}>
+                    {sending ? 'Enviando…' : user ? 'Confirmar reserva' : 'Ingresá para reservar'}
+                  </button>
+                  {notice && (
+                    <p className={`form-message form-message--${notice.type}`} role="alert">
+                      {notice.text}
+                    </p>
+                  )}
+                </>
+              )}
             </div>
+
+            {user && <MyBookings user={user} version={myBookingsVersion} />}
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+const fmtDate = (booking: BookingType, field: 'fechaIngreso' | 'fechaSalida') =>
+  booking[field].toDate().toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** Reservas del huésped logueado, con su estado (pendiente / confirmada / cancelada). */
+function MyBookings({ user, version }: { user: User; version: number }) {
+  const [bookings, setBookings] = useState<BookingType[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    getMyBookings(user.uid)
+      .then((list) => active && setBookings(list))
+      .catch(() => active && setBookings([]));
+    return () => {
+      active = false;
+    };
+  }, [user.uid, version]);
+
+  if (bookings.length === 0) return null;
+  return (
+    <div className="my-bookings">
+      <h3>Mis reservas</h3>
+      <ul>
+        {bookings.map((booking) => (
+          <li className="my-booking" key={booking.id}>
+            <span>
+              {fmtDate(booking, 'fechaIngreso')} → {fmtDate(booking, 'fechaSalida')} ·{' '}
+              {booking.cantidadPersonas} pers. · {money(booking.precioTotal)}
+            </span>
+            <span className={`status status--${booking.estado}`}>{booking.estado}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

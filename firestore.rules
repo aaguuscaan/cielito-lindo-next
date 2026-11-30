@@ -1,7 +1,11 @@
 rules_version = '2';
 
 // Reglas de seguridad de Firestore para Cielito Lindo.
-// Publicarlas con: firebase deploy --only firestore:rules (ver README).
+// Publicarlas con: firebase deploy --only firestore:rules (o pegarlas en la consola, ver README).
+//
+// La misma base la usan este sitio (Next.js) y el sitio original en HTML:
+//  - Next guarda el rol en `rol` ('guest' | 'admin'); el HTML, en `role` ('client' | 'admin').
+//  - Un usuario es admin si cualquiera de los dos campos dice 'admin'.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -9,53 +13,74 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isAdmin() {
-      return signedIn()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.rol == 'admin';
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // Usuarios: cada uno crea su propio documento, siempre como 'guest'.
-    // Nadie puede cambiarse el rol desde el navegador (los admins se asignan a mano en la consola).
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (userData().get('rol', '') == 'admin' || userData().get('role', '') == 'admin');
+    }
+
+    function isString(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    // ── Usuarios ──
+    // Cada uno crea su propio documento como huésped ('guest' en Next, 'client' en el HTML).
+    // Nadie puede darse otro rol desde el navegador: los admins se asignan a mano en la consola.
     match /users/{userId} {
       allow read: if (signedIn() && request.auth.uid == userId) || isAdmin();
       allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.data.rol == 'guest';
+        && request.resource.data.get('rol', 'guest') == 'guest'
+        && request.resource.data.get('role', 'client') == 'client';
       allow update: if signedIn() && request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rol', 'creadoEn']);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rol', 'role', 'creadoEn']);
       allow delete: if isAdmin();
     }
 
-    // Reservas: se CREAN solo desde el servidor (/api/bookings con firebase-admin),
-    // que valida fechas, superposición y precio. Por eso acá create = false.
+    // ── Reservas ──
+    // Los huéspedes NO crean reservas desde el navegador: lo hace el servidor (/api/bookings,
+    // con firebase-admin), que valida fechas, calcula el precio y chequea superposición.
+    // Lo único que se crea desde el navegador son los bloqueos de fechas del admin.
     match /bookings/{bookingId} {
-      // Cada huésped ve sus reservas; el admin ve todas. El calendario público
-      // pide solo las fechas ocupadas a GET /api/bookings (sin mails ni teléfonos).
       allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isAdmin();
-      allow create: if false;
+      allow create: if isAdmin() && request.resource.data.esBloqueo == true;
       allow update, delete: if isAdmin();
     }
 
+    // ── Cabaña (precios, descripción, imágenes) ──
     match /cabins/{cabinId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
+    // ── Reseñas ──
     match /reviews/{reviewId} {
       allow read: if true;
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'usuario', 'comentario', 'puntuacion', 'fecha'])
         && request.resource.data.userId == request.auth.uid
+        && isString(request.resource.data.usuario, 1, 80)
         && request.resource.data.puntuacion is int
         && request.resource.data.puntuacion >= 1
         && request.resource.data.puntuacion <= 5
-        && request.resource.data.comentario is string
-        && request.resource.data.comentario.size() >= 10
-        && request.resource.data.comentario.size() <= 1000;
+        && isString(request.resource.data.comentario, 10, 1000)
+        && request.resource.data.fecha == request.time;
       allow update, delete: if isAdmin();
     }
 
+    // ── Mensajes del formulario de contacto ──
     match /contactMessages/{messageId} {
-      allow create: if request.resource.data.mensaje is string
-        && request.resource.data.mensaje.size() <= 2000;
+      allow create: if request.resource.data.keys().hasOnly(['nombre', 'email', 'telefono', 'mensaje', 'fecha', 'leido'])
+        && isString(request.resource.data.nombre, 1, 100)
+        && isString(request.resource.data.email, 3, 150)
+        && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && isString(request.resource.data.get('telefono', ''), 0, 40)
+        && isString(request.resource.data.mensaje, 1, 2000)
+        && request.resource.data.leido == false
+        && request.resource.data.fecha == request.time;
       allow read, update, delete: if isAdmin();
     }
   }

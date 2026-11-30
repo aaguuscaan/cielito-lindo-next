@@ -1,18 +1,21 @@
+import { Logo } from '@/components/ui/Logo';
+import { SITE, whatsappLink } from '@/lib/site';
+
 export function Footer() {
   return (
-    <footer>
-      <div className="footer-inner">
-        <div className="footer-grid">
+    <footer className="footer">
+      <div className="container">
+        <div className="footer__grid">
           <div>
-            <div className="footer-logo">Cielito Lindo</div>
-            <p className="footer-desc">
+            <Logo withTagline />
+            <p className="footer__desc">
               Una cabaña en las Sierras de Córdoba para reconectar con la naturaleza, el silencio y lo que
               realmente importa.
             </p>
           </div>
-          <div>
-            <div className="footer-heading">Navegación</div>
-            <ul className="footer-links">
+          <nav aria-label="Secciones">
+            <div className="footer__heading">Navegación</div>
+            <ul className="footer__links">
               <li>
                 <a href="#sobre">Sobre nosotros</a>
               </li>
@@ -25,16 +28,25 @@ export function Footer() {
               <li>
                 <a href="#disponibilidad">Reservas</a>
               </li>
-            </ul>
-          </div>
-          <div>
-            <div className="footer-heading">Contacto</div>
-            <ul className="footer-links">
               <li>
-                <a href="https://wa.me/5493516000000">WhatsApp</a>
+                <a href="#resenas">Reseñas</a>
+              </li>
+            </ul>
+          </nav>
+          <div>
+            <div className="footer__heading">Contacto</div>
+            <ul className="footer__links">
+              <li>
+                <a
+                  href={whatsappLink('¡Hola! Quería consultar por Cielito Lindo.')}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  WhatsApp
+                </a>
               </li>
               <li>
-                <a href="mailto:hola@cielitolindo.com.ar">Email</a>
+                <a href={`mailto:${SITE.email}`}>Email</a>
               </li>
               <li>
                 <a href="#ubicacion">Cómo llegar</a>
@@ -42,9 +54,11 @@ export function Footer() {
             </ul>
           </div>
         </div>
-        <div className="footer-bottom">
-          <span>© 2025 Cielito Lindo. Todos los derechos reservados.</span>
-          <span>Villa Yacanto, Córdoba, Argentina 🇦🇷</span>
+        <div className="footer__bottom">
+          <span>
+            © {new Date().getFullYear()} {SITE.name}. Todos los derechos reservados.
+          </span>
+          <span>{SITE.address}</span>
         </div>
       </div>
     </footer>

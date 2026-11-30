@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { LayoutDashboard, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { logout } from '@/lib/auth';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth, useIsAdmin } from '@/hooks/useAuth';
+import { Logo } from '@/components/ui/Logo';
+import { openLogin } from '@/components/LoginModal';
 
 const LINKS = [
   ['sobre', 'Sobre nosotros'],
@@ -13,8 +14,9 @@ const LINKS = [
   ['servicios', 'Servicios'],
   ['disponibilidad', 'Reservar'],
   ['resenas', 'Reseñas'],
+  ['ubicacion', 'Ubicación'],
   ['contacto', 'Contacto'],
-];
+] as const;
 
 // El tema vive en <html data-theme="...">: lo pone un script en layout.tsx antes de pintar
 // (así no hay parpadeo) y el botón lo cambia y avisa con el evento 'themechange'.
@@ -28,82 +30,93 @@ const isDarkTheme = () => document.documentElement.dataset.theme === 'dark';
 function toggleTheme() {
   const next = isDarkTheme() ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
-  localStorage.setItem('theme', next);
+  try {
+    localStorage.setItem('theme', next);
+  } catch {
+    // Sin localStorage (modo privado): el tema dura hasta recargar.
+  }
   dispatchEvent(new Event(THEME_EVENT));
 }
 
 export function Navbar() {
   const { user } = useAuth();
+  const { isAdmin } = useIsAdmin(user);
   const dark = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  // Se guarda para qué usuario se comprobó el rol, así no queda "admin" de una sesión anterior.
-  const [adminUid, setAdminUid] = useState<string | null>(null);
-  const isAdmin = !!user && adminUid === user.uid;
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 60);
+    const onScroll = () => setScrolled(window.scrollY > 40);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // El menú del celular se cierra con Escape.
   useEffect(() => {
-    if (!user) return;
-    getDoc(doc(db, 'users', user.uid))
-      .then((snapshot) => setAdminUid(snapshot.data()?.rol === 'admin' ? user.uid : null))
-      .catch(() => setAdminUid(null));
-  }, [user]);
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [open]);
 
   return (
-    <>
-      <nav className={`navbar ${scrolled ? 'scrolled' : ''}`} id="navbar">
-        <a className="navbar__logo" href="#hero">
-          Cielito Lindo
+    <header className={`navbar ${scrolled ? 'scrolled' : ''} ${open ? 'menu-open' : ''}`}>
+      <nav className="navbar__inner" aria-label="Principal">
+        <a href="#inicio" aria-label="Cielito Lindo — inicio">
+          <Logo />
         </a>
 
-        <div className={`navbar__links ${open ? 'open' : ''}`} id="nav-links">
+        <ul className={`navbar__links ${open ? 'open' : ''}`} id="nav-links">
           {LINKS.map(([id, label]) => (
-            <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>
-              {label}
-            </a>
+            <li key={id}>
+              <a href={`#${id}`} onClick={() => setOpen(false)}>
+                {label}
+              </a>
+            </li>
           ))}
-        </div>
+        </ul>
 
         <div className="navbar__actions">
-          <button className="btn-theme" onClick={toggleTheme} aria-label="Cambiar tema">
-            {dark ? '☀️' : '🌙'}
+          <button
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={dark ? 'Usar tema claro' : 'Usar tema oscuro'}
+            title={dark ? 'Tema claro' : 'Tema oscuro'}
+          >
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
           </button>
 
           {user ? (
-            <div className="nav-user-menu" style={{ display: 'flex' }}>
-              <span className="nav-username">{user.displayName ?? user.email}</span>
+            <div className="nav-user">
+              <span className="nav-user__name">{user.displayName ?? user.email}</span>
               {isAdmin && (
-                <Link className="btn-nav-admin" style={{ display: 'inline-block' }} href="/admin">
-                  Admin
+                <Link className="btn btn--outline" href="/admin">
+                  <LayoutDashboard size={15} aria-hidden="true" />
+                  Panel
                 </Link>
               )}
-              <button className="btn-logout" onClick={() => logout()}>
-                Salir
+              <button className="icon-btn" onClick={() => logout()} aria-label="Cerrar sesión" title="Salir">
+                <LogOut size={16} />
               </button>
             </div>
           ) : (
-            <button className="btn-nav-login" onClick={() => dispatchEvent(new Event('open-login'))}>
+            <button className="btn btn--outline" onClick={openLogin}>
               Ingresar
             </button>
           )}
 
-          <button className="btn-hamburger" id="hamburger" onClick={() => setOpen(true)} aria-label="Menú">
-            <span />
-            <span />
-            <span />
+          <button
+            className="icon-btn nav-toggle"
+            onClick={() => setOpen((value) => !value)}
+            aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={open}
+            aria-controls="nav-links"
+          >
+            {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </nav>
-
-      <button className="close-menu" id="close-menu" onClick={() => setOpen(false)} aria-label="Cerrar menú">
-        ×
-      </button>
-    </>
+    </header>
   );
 }

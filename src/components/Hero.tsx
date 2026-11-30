@@ -1,31 +1,30 @@
+import Image from 'next/image';
+
 export function Hero() {
   return (
-    <section className="hero" id="hero">
-      <div className="hero__bg" id="hero-bg" />
+    <section className="hero" id="inicio">
+      <Image className="hero__bg" src="/images/hero.jpg" alt="" fill priority sizes="100vw" quality={80} />
       <div className="hero__content">
-        <span className="hero__eyebrow">Villa Yacanto · Sierras de Córdoba</span>
+        <span className="eyebrow">Villa Yacanto · Sierras de Córdoba</span>
         <h1 className="hero__title">
-          Viví la <em>tranquilidad</em>
-          <br />
-          de las sierras
+          Viví la <em>tranquilidad</em> de las sierras
         </h1>
         <p className="hero__subtitle">
-          Una cabaña diseñada para reconectar con lo esencial. Naturaleza, silencio y confort en un mismo
-          lugar.
+          Una cabaña para hasta seis personas, pensada para reconectar con lo esencial: naturaleza, silencio y
+          confort en un mismo lugar.
         </p>
         <div className="hero__actions">
-          <a className="btn-primary" href="#disponibilidad">
+          <a className="btn btn--primary" href="#disponibilidad">
             Reservar ahora
           </a>
-          <a className="btn-secondary" href="#galeria">
+          <a className="btn btn--ghost" href="#galeria">
             Ver galería
           </a>
         </div>
       </div>
-      <div className="hero__scroll">
-        <div className="scroll-line" />
-        <span>Scroll</span>
-      </div>
+      <span className="hero__scroll" aria-hidden="true">
+        Scroll
+      </span>
     </section>
   );
 }

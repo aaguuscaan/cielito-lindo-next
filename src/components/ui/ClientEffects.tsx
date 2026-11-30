@@ -2,10 +2,16 @@
 
 import { useEffect } from 'react';
 
+/** Efectos de la página: oculta el loader y anima la aparición de los bloques con .reveal. */
 export function ClientEffects() {
   useEffect(() => {
+    // El loader se oculta apenas la página está lista (con un tope corto, para no hacer esperar).
     const loader = document.getElementById('page-loader');
-    const timeout = window.setTimeout(() => loader?.classList.add('hidden'), 1800);
+    const hideLoader = () => loader?.classList.add('hidden');
+    const timeout = window.setTimeout(hideLoader, 900);
+    if (document.readyState === 'complete') hideLoader();
+    else window.addEventListener('load', hideLoader, { once: true });
+
     const observer = new IntersectionObserver(
       (entries) =>
         entries.forEach((entry) => {
@@ -14,12 +20,20 @@ export function ClientEffects() {
             observer.unobserve(entry.target);
           }
         }),
-      { threshold: 0.12, rootMargin: '0px 0px -60px 0px' },
+      { threshold: 0.1, rootMargin: '0px 0px -40px 0px' },
     );
-    document.querySelectorAll('.fade-up').forEach((element) => observer.observe(element));
+    const observeAll = () =>
+      document.querySelectorAll('.reveal:not(.visible)').forEach((element) => observer.observe(element));
+    observeAll();
+    // Algunos bloques aparecen después (reseñas, galería): se observan también.
+    const mutations = new MutationObserver(observeAll);
+    mutations.observe(document.body, { childList: true, subtree: true });
+
     return () => {
       clearTimeout(timeout);
+      window.removeEventListener('load', hideLoader);
       observer.disconnect();
+      mutations.disconnect();
     };
   }, []);
   return null;
