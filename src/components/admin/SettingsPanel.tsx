@@ -4,6 +4,8 @@ import { FormEvent, useState } from 'react';
 import { updateCabinContent } from '@/lib/firestore';
 import { GUEST_COUNTS, resolvePrices } from '@/lib/booking-rules';
 import { showToast } from '@/components/ui/Toaster';
+import { invalidateCabin } from '@/hooks/useCabin';
+import { money } from '@/lib/site';
 import { ACTION_ERROR } from './shared';
 import type { Cabin } from '@/types';
 
@@ -39,11 +41,26 @@ export function SettingsPanel({ cabin, onChange }: Props) {
       preciosPorPersonas[guests] = value;
     }
 
+    // Aviso si un precio parece mal tipeado (por ejemplo, un cero de menos).
+    for (const guests of GUEST_COUNTS.slice(1)) {
+      const current = preciosPorPersonas[guests];
+      const previous = preciosPorPersonas[guests - 1];
+      if (current < previous / 2) {
+        const ok = confirm(
+          `El precio para ${guests} personas (${money(current)}) es mucho menor que el de ${guests - 1} ` +
+            `(${money(previous)}). ¿Guardar igual?`,
+        );
+        if (!ok) return;
+        break;
+      }
+    }
+
     setSaving(true);
     try {
       const descripcion = description.trim();
       await updateCabinContent({ preciosPorPersonas, descripcion });
       onChange({ ...cabin, preciosPorPersonas, descripcion });
+      invalidateCabin();
       showToast('Cambios guardados. Ya se ven en la página.', 'success');
     } catch {
       showToast(ACTION_ERROR, 'error');

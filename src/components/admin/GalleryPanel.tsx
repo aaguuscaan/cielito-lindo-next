@@ -13,6 +13,7 @@ import {
 } from '@/lib/cloudinary';
 import { deleteCabinImage } from '@/lib/storage';
 import { showToast } from '@/components/ui/Toaster';
+import { invalidateCabin } from '@/hooks/useCabin';
 import { ACTION_ERROR } from './shared';
 import type { Cabin } from '@/types';
 
@@ -45,6 +46,7 @@ export function GalleryPanel({ cabin, user, onChange }: Props) {
         await addCabinImage(image);
         current = { ...current, imagenes: [...(current.imagenes ?? []), image] };
         onChange(current);
+        invalidateCabin();
         showToast('Foto agregada a la galería.', 'success');
       } catch (error) {
         showToast(`${file.name}: ${message(error)}`, 'error');
@@ -62,6 +64,7 @@ export function GalleryPanel({ cabin, user, onChange }: Props) {
       return;
     }
     onChange({ ...cabin, imagenes: (cabin.imagenes ?? []).filter((item) => item !== image.stored) });
+    invalidateCabin();
     showToast('Foto eliminada.', 'success');
     // La foto ya no se muestra; si falla el borrado del archivo solo queda ocupando lugar.
     const deleteFile = image.publicId
