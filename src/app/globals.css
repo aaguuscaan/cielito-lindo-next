@@ -130,16 +130,20 @@ select {
 }
 .skip-link {
   position: fixed;
-  top: -100px;
+  top: 1rem;
   left: 1rem;
+  transform: translateY(-200%);
   z-index: 3000;
   padding: 0.7rem 1rem;
   background: var(--walnut-brown);
   color: #fff;
   border-radius: var(--radius-sm);
 }
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
 .skip-link:focus {
-  top: 1rem;
+  transform: none;
 }
 
 /* ── Tipografía (UI kit: títulos y subtítulos en mayúsculas) ── */
@@ -471,6 +475,23 @@ select {
 .nav-toggle {
   display: none;
 }
+.mobile-only {
+  display: none !important;
+}
+.navbar__menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.95rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--accent);
+}
 
 @media (max-width: 1200px) {
   .nav-toggle {
@@ -509,19 +530,44 @@ select {
     display: none;
   }
 }
-@media (max-width: 560px) {
+@media (max-width: 640px) {
+  .desktop-only {
+    display: none !important;
+  }
+  .mobile-only {
+    display: list-item !important;
+    list-style: none;
+  }
+  .navbar__inner {
+    width: calc(100% - 2rem);
+    gap: 0.6rem;
+  }
+  .navbar .logo {
+    gap: 0.5rem;
+  }
   .navbar .logo__name {
-    font-size: 0.82rem;
-    letter-spacing: 0.2em;
+    font-size: 0.78rem;
+    letter-spacing: 0.18em;
   }
   .navbar .logo__mark {
-    width: 42px;
+    width: 44px;
   }
   .navbar__actions {
     gap: 0.4rem;
   }
   .navbar .btn--outline {
-    padding: 0.5rem 0.9rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.68rem;
+  }
+  .navbar__links {
+    max-height: calc(100svh - var(--nav-height));
+    overflow-y: auto;
+  }
+}
+@media (max-width: 360px) {
+  .navbar .logo__name {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
   }
 }
 
@@ -1377,6 +1423,7 @@ textarea.input {
 .contact__item span {
   color: var(--heading);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 .contact__item a:hover {
   color: var(--accent);
@@ -1658,6 +1705,42 @@ textarea.input {
 @media (max-width: 560px) {
   .container {
     width: calc(100% - 2rem);
+  }
+  .hero__title {
+    font-size: clamp(2rem, 10.5vw, 2.6rem);
+    letter-spacing: 0.04em;
+  }
+  .hero__subtitle {
+    font-size: 0.95rem;
+  }
+  .hero__actions .btn {
+    width: min(100%, 260px);
+  }
+  .title {
+    font-size: clamp(1.7rem, 8vw, 2rem);
+    letter-spacing: 0.05em;
+  }
+  .section-head {
+    margin-bottom: 2rem;
+  }
+  .card {
+    padding: 1.2rem;
+  }
+  .booking-card__title {
+    font-size: 1.6rem;
+  }
+  .calendar__title {
+    font-size: 1.2rem;
+  }
+  .about__badge {
+    right: 0.8rem;
+    bottom: 0.8rem;
+  }
+  .whatsapp-float {
+    right: 1rem;
+    bottom: 1rem;
+    width: 52px;
+    height: 52px;
   }
   .gallery {
     columns: 2;

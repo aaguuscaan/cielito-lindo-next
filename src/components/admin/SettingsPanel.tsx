@@ -53,7 +53,7 @@ export function SettingsPanel({ cabin, onChange }: Props) {
   }
 
   return (
-    <form className="admin-grid" onSubmit={save}>
+    <form className="admin-grid" onSubmit={save} noValidate>
       <section className="panel">
         <div className="panel__head">
           <h2 className="panel__title">Precio por noche</h2>
@@ -73,7 +73,7 @@ export function SettingsPanel({ cabin, onChange }: Props) {
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  step={1000}
+                  step={1}
                   required
                   value={prices[guests] ?? ''}
                   onChange={(event) => setPrices((current) => ({ ...current, [guests]: event.target.value }))}

@@ -125,7 +125,7 @@ export function BookingsPanel({ bookings, onChange }: Props) {
               const busy = busyId === booking.id;
               return (
                 <tr key={booking.id}>
-                  <td>
+                  <td data-label="Huésped">
                     <strong>
                       {booking.esBloqueo ? 'Fechas bloqueadas' : booking.userName || 'Sin nombre'}
                     </strong>
@@ -137,18 +137,18 @@ export function BookingsPanel({ bookings, onChange }: Props) {
                     )}
                     {booking.notas && <small className="notes">“{booking.notas}”</small>}
                   </td>
-                  <td>
+                  <td data-label="Fechas">
                     {shortDate(booking.fechaIngreso.toDate())} → {shortDate(booking.fechaSalida.toDate())}
                     <small>
                       {nightsOf(booking)} {nightsOf(booking) === 1 ? 'noche' : 'noches'}
                     </small>
                   </td>
-                  <td>{booking.esBloqueo ? '—' : booking.cantidadPersonas}</td>
-                  <td>{booking.esBloqueo ? '—' : money(booking.precioTotal)}</td>
-                  <td>
+                  <td data-label="Personas">{booking.esBloqueo ? '—' : booking.cantidadPersonas}</td>
+                  <td data-label="Total">{booking.esBloqueo ? '—' : money(booking.precioTotal)}</td>
+                  <td data-label="Estado">
                     <StatusBadge booking={booking} />
                   </td>
-                  <td>
+                  <td data-label="Acciones">
                     <div className="actions">
                       {!booking.esBloqueo && (
                         <>

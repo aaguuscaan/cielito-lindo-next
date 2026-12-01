@@ -75,11 +75,38 @@ export function Navbar() {
               </a>
             </li>
           ))}
+          {/* En el celular, estas opciones viven dentro del menú (en la barra no entran). */}
+          <li className="mobile-only">
+            <button className="navbar__menu-btn" onClick={toggleTheme}>
+              {dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+              {dark ? 'Tema claro' : 'Tema oscuro'}
+            </button>
+          </li>
+          {user && isAdmin && (
+            <li className="mobile-only">
+              <Link className="navbar__menu-btn" href="/admin">
+                <LayoutDashboard size={16} aria-hidden="true" /> Panel de administración
+              </Link>
+            </li>
+          )}
+          {user && (
+            <li className="mobile-only">
+              <button
+                className="navbar__menu-btn"
+                onClick={() => {
+                  setOpen(false);
+                  logout();
+                }}
+              >
+                <LogOut size={16} aria-hidden="true" /> Cerrar sesión
+              </button>
+            </li>
+          )}
         </ul>
 
         <div className="navbar__actions">
           <button
-            className="icon-btn"
+            className="icon-btn desktop-only"
             onClick={toggleTheme}
             aria-label={dark ? 'Usar tema claro' : 'Usar tema oscuro'}
             title={dark ? 'Tema claro' : 'Tema oscuro'}
@@ -88,7 +115,7 @@ export function Navbar() {
           </button>
 
           {user ? (
-            <div className="nav-user">
+            <div className="nav-user desktop-only">
               <span className="nav-user__name">{user.displayName ?? user.email}</span>
               {isAdmin && (
                 <Link className="btn btn--outline" href="/admin">
