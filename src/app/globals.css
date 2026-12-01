@@ -422,6 +422,7 @@ select {
 }
 .navbar__links a {
   position: relative;
+  white-space: nowrap;
   font-size: 0.74rem;
   font-weight: 500;
   letter-spacing: 0.12em;
@@ -471,7 +472,7 @@ select {
   display: none;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
   .nav-toggle {
     display: inline-grid;
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { CircleCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { useAuth } from '@/hooks/useAuth';
@@ -69,6 +69,16 @@ function monthGrid(view: Date): (Date | null)[] {
   );
 }
 
+// "Hoy" se calcula solo en el navegador: la página se genera en el servidor al publicarla
+// (en horario UTC), y si se usara esa fecha el calendario no coincidiría con el del visitante.
+const noSubscribe = () => () => {};
+const useTodayKey = () =>
+  useSyncExternalStore(
+    noSubscribe,
+    () => toKey(new Date()),
+    () => '',
+  );
+
 interface Notice {
   type: 'error' | 'info';
   text: string;
@@ -85,13 +95,13 @@ export function Booking() {
   const { user } = useAuth();
   const cabin = useCabin();
   const prices = useMemo(() => (cabin ? resolvePrices(cabin.preciosPorPersonas) : DEFAULT_PRICES), [cabin]);
-  const todayKey = toKey(new Date());
-  const firstMonth = useMemo(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  }, []);
-
-  const [view, setView] = useState(firstMonth);
+  const todayKey = useTodayKey();
+  // Mes que se muestra, contado desde el mes actual (0 = este mes).
+  const [monthOffset, setMonthOffset] = useState(0);
+  const view = useMemo(() => {
+    const today = todayKey ? new Date(`${todayKey}T12:00:00`) : new Date(0);
+    return new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+  }, [todayKey, monthOffset]);
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -117,10 +127,6 @@ export function Booking() {
   const nights = start && end ? countNights(start, end) : 0;
   // Solo es una estimación para mostrar: el precio real lo calcula el servidor.
   const estimatedTotal = start && end ? calculateTotal(start, end, guests, prices) : 0;
-
-  function changeMonth(delta: number) {
-    setView(new Date(view.getFullYear(), view.getMonth() + delta, 1));
-  }
 
   function selectDay(key: string) {
     setNotice(null);
@@ -242,16 +248,20 @@ export function Booking() {
               <div className="calendar__header">
                 <button
                   className="calendar__nav"
-                  onClick={() => changeMonth(-1)}
-                  disabled={view <= firstMonth}
+                  onClick={() => setMonthOffset((value) => value - 1)}
+                  disabled={monthOffset === 0}
                   aria-label="Mes anterior"
                 >
                   <ChevronLeft size={18} />
                 </button>
                 <span className="calendar__title" aria-live="polite">
-                  {MONTHS[view.getMonth()]} {view.getFullYear()}
+                  {todayKey ? `${MONTHS[view.getMonth()]} ${view.getFullYear()}` : 'Calendario'}
                 </span>
-                <button className="calendar__nav" onClick={() => changeMonth(1)} aria-label="Mes siguiente">
+                <button
+                  className="calendar__nav"
+                  onClick={() => setMonthOffset((value) => value + 1)}
+                  aria-label="Mes siguiente"
+                >
                   <ChevronRight size={18} />
                 </button>
               </div>
@@ -263,7 +273,7 @@ export function Booking() {
               </div>
 
               <div className="calendar__grid">
-                {days.map((date, index) => {
+                {(todayKey ? days : []).map((date, index) => {
                   if (!date) return <span className="cal-day" key={`empty-${index}`} />;
                   const key = toKey(date);
                   const state = dayState(key);
