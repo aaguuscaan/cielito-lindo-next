@@ -67,13 +67,17 @@ function pathFromUrl(url: string): string {
 }
 
 export function normalizeImages(images: StoredCabinImage[] | undefined): GalleryImage[] {
-  return (images ?? [])
-    .map((stored) =>
-      typeof stored === 'string'
-        ? { url: stored, path: pathFromUrl(stored) || undefined, stored }
-        : { url: stored.url, publicId: stored.publicId, path: stored.path, stored },
-    )
-    .filter((image) => image.url);
+  return (
+    (images ?? [])
+      .map((stored) =>
+        typeof stored === 'string'
+          ? { url: stored, path: pathFromUrl(stored) || undefined, stored }
+          : { url: stored.url, publicId: stored.publicId, path: stored.path, stored },
+      )
+      // El sitio HTML guardó también rutas propias ('img/cabins1.jpg'): son las mismas fotos
+      // fijas que ya muestra esta página, así que solo se usan las que tienen URL completa.
+      .filter((image) => /^https:\/\//.test(image.url))
+  );
 }
 
 export const updateCabinContent = (data: Pick<Cabin, 'preciosPorPersonas' | 'descripcion'>) =>
