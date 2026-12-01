@@ -8,7 +8,7 @@ Es la migración a Next.js de un sitio que estaba hecho en HTML, CSS y JavaScrip
 
 ## Diseño
 
-La interfaz sigue la carpeta de diseño UX/UI hecha en Canva (investigación, MVP, userflow, wireframes, moodboard y UI kit):
+La interfaz sigue la carpeta de diseño UX/UI hecha en Canva (investigación, MVP, userflow, wireframes, moodboard y UI kit). El link y el resumen están en la carpeta [`diseño/`](diseño/README.md).
 
 | UI kit | En el código |
 | --- | --- |
