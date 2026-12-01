@@ -2,7 +2,7 @@
 
 Carpeta de diseño UX/UI del proyecto, hecha en Canva:
 
-**👉 [Ver la carpeta de diseño en Canva](https://canva.link/55mb0o65bzwc69k)**
+**👉 [Ver la carpeta de diseño en Canva](https://www.canva.com/d/0sFYXo68pez7mUQ)**
 
 ## Qué contiene
 
